@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Loot Drop</title>
+    <style>
+  body {
+    background: #1a1a2e;
+    color: #eaeaea;
+    font-family: Arial, sans-serif;
+    max-width: 600px;
+    margin: 40px auto;
+    padding: 0 20px;
+    line-height: 1.5;
+  }
+
+  h1 {
+    color: #ffb703;
+  }
+
+  button {
+    background: #ffb703;
+    color: #1a1a2e;
+    border: none;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 16px;
+    cursor: pointer;
+    margin: 4px 4px 4px 0;
+  }
+
+  button:hover {
+    background: #ffd166;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: #ffb703;
+  }
+
+  #explanation {
+    background: #16213e;
+    padding: 12px 16px;
+    border-radius: 8px;
+    margin-top: 10px;
+  }
+  #result {
+  font-size: 22px;
+  font-weight: bold;
+  min-height: 30px;
+}
+
+.rare {
+  color: #ffd166;
+  text-shadow: 0 0 10px #ffb703;
+}
+
+#count, #summary {
+  color: #a8b2d1;
+}
+
+#chart {
+  background: #16213e;
+  padding: 10px 14px;
+  border-radius: 8px;
+}
+
+#chart:empty {
+  display: none;
+}
+
+.row {
+  margin: 6px 0;
+}
+
+.bar {
+  display: inline-block;
+  height: 16px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #ffb703, #fb8500);
+  vertical-align: middle;
+}
+#history {
+  line-height: 1;
+  margin-bottom: 10px;
+}
+
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin: 2px;
+}
+
+.miss {
+  background: #3a4366;
+}
+
+.hit {
+  background: #ffb703;
+  box-shadow: 0 0 6px #ffb703;
+}
+</style>
+</head>
+<body>
+    <h1>Why don't I get the rare drop?</h1>
+    <p>This item drops <span id="rateText">1</span>% of the time.</p>
+
+    <input id="slider" type="range" min="1" max="20" value="1" oninput="changeRate()">
+
+    <br><br>
+    <button onclick="roll()">Open chest</button>
+    <button onclick="roll100()">Open 100 chests</button>
+    <p id="result"></p>
+    <p id="count">Chests opened: 0</p>
+    <div id="history"></div>
+
+    <br>
+    <button onclick="simulate()">Simulate 100 players</button>
+    <p id="summary"></p>
+    <div id="chart"></div>
+    <br>
+    <button onclick="explain()">Why does this happen?</button>
+    <div id="explanation" style="display:none"></div>
+
+    <script>
+      let opened = 0;
+      let rate = 0.01;
+
+      function changeRate() {
+        let percent = document.getElementById("slider").value;
+        rate = percent / 100;
+        document.getElementById("rateText").textContent = percent;
+        opened = 0;
+        document.getElementById("count").textContent = "Chests opened: 0";
+        document.getElementById("result").textContent = "";
+        document.getElementById("history").innerHTML = "";
+      }
+      function addDot(kind) {
+        document.getElementById("history").innerHTML =
+            document.getElementById("history").innerHTML +
+            "<span class='dot " + kind + "'></span>";
+}
+
+      function roll() {
+        opened = opened + 1;
+        document.getElementById("count").textContent =
+            "Chests opened: " + opened;
+
+        if (Math.random() < rate) {
+            document.getElementById("result").textContent =
+            "RARE DROP after " + opened + " chests!";
+            document.getElementById("result").className = "rare";   // NEW
+            addDot("hit");
+            opened = 0;
+        } else {
+            document.getElementById("result").textContent = "Nothing...";
+            document.getElementById("result").className = "";       // NEW
+            addDot("miss");
+        }
+        }
+
+      function roll100() {
+        let drops = 0;
+        for (let i = 0; i < 100; i = i + 1) {
+          if (Math.random() < rate) {
+            drops = drops + 1;
+          }
+        }
+        document.getElementById("result").textContent =
+          "In 100 chests you got " + drops + " rare drops.";
+      }
+
+      function simulate() {
+        let width = Math.ceil(0.5 / rate);
+        let buckets = [0, 0, 0, 0, 0, 0];
+        let unlucky = 0;
+
+        for (let player = 0; player < 100; player = player + 1) {
+          let tries = 1;
+          while (Math.random() >= rate) {
+            tries = tries + 1;
+          }
+
+          let slot = Math.floor((tries - 1) / width);
+          if (slot > 5) {
+            slot = 5;
+          }
+          buckets[slot] = buckets[slot] + 1;
+
+          if (tries > 1 / rate) {
+            unlucky = unlucky + 1;
+          }
+        }
+
+        let html = "";
+        for (let i = 0; i < 6; i = i + 1) {
+          let from = i * width + 1;
+          let label = from + "+";
+          if (i < 5) {
+            label = from + "-" + (from + width - 1);
+          }
+          html = html + "<div class='row'>" + label + " chests: " +
+            "<span class='bar' style='width:" + buckets[i] * 4 + "px'></span> " +
+            buckets[i] + "</div>";
+        }
+
+        document.getElementById("chart").innerHTML = html;
+                document.getElementById("summary").textContent =
+          unlucky + " of 100 players needed more than " + Math.round(1 / rate) + " chests.";
+      }
+
+      function explain() {
+        let n = Math.round(1 / rate);
+        let chance = Math.round((1 - Math.pow(1 - rate, n)) * 100);
+        let box = document.getElementById("explanation");
+
+        box.style.display = "block";
+        box.innerHTML =
+          "<p>A " + (rate * 100) + "% drop does <b>not</b> mean one drop every " + n + " chests.</p>" +
+          "<p>Every chest is a fresh roll. The game does not remember your bad luck, so you are never 'due'.</p>" +
+          "<p>After " + n + " chests, the chance you got at least one drop is only about <b>" +
+          chance + "%</b>. That means <b>" + (100 - chance) + "%</b> of players get nothing.</p>";
+      }
+    </script>
+</body>
+</html>
